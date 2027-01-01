@@ -4,11 +4,11 @@
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs = {}, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent?.append(n); return n };
-// Qui té les animacions desactivades al sistema veu la versió quieta, i pot activar el moviment si vol
+// El moviment està activat per a tothom; qui té les animacions desactivades al sistema té un botó per aturar-lo
 const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let wants; try { wants = sessionStorage.getItem('motion') } catch {}
 wants = new URLSearchParams(location.search).get('motion') || wants;
-const calm = quiet && wants !== 'on';
+const calm = quiet && wants === 'off';
 document.documentElement.classList.toggle('move', !calm);
 const phone = matchMedia('(max-width: 760px)');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
