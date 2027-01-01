@@ -1,6 +1,32 @@
 // Retrat viu: formes planes, expressió i milers de pèls amb física de molla.
 // Coordenades en un llenç de 900 × 900, preses de la foto.
 'use strict';
+// Pinta els pèls amb la targeta gràfica: una fulla corba per pèl. Torna null si no hi ha WebGL2 i llavors es pinten en 2D.
+function HairGL(hairs, rgb) {
+  const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2', { antialias: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true });
+  if (!gl) return null;
+  const prog = gl.createProgram(), add = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(prog, sh) };
+  add(gl.VERTEX_SHADER, `#version 300 es
+    layout(location=0) in vec2 k; layout(location=1) in vec3 root; layout(location=2) in vec3 col; layout(location=3) in vec4 bend;
+    uniform vec3 view; uniform vec2 size; out vec3 c;
+    void main() { vec2 a = root.xy, m = bend.xy, e = bend.zw, d = e - a; vec2 n = vec2(-d.y, d.x) / max(length(d), .001) * root.z * 1.9;
+      float q = k.x; vec2 p = (1. - q) * (1. - q) * a + 2. * q * (1. - q) * (m + n * k.y) + q * q * e;
+      p = (p * view.z + view.xy) / size * 2. - 1.; gl_Position = vec4(p.x, -p.y, 0., 1.); c = col; }`);
+  add(gl.FRAGMENT_SHADER, `#version 300 es
+    precision mediump float; in vec3 c; out vec4 o; void main() { o = vec4(c, 1.); }`);
+  gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  gl.useProgram(prog);
+  const attr = (i, n, data, each, use) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, use || gl.STATIC_DRAW); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(i, each); return b };
+  const strip = [0, .14, .32, .55, .8, 1].flatMap(q => [q, -1, q, 1]), bend = new Float32Array(hairs.length * 4);
+  attr(0, 2, new Float32Array(strip), 0); attr(1, 3, new Float32Array(hairs.flatMap(h => [h.x, h.y, h.w])), 1); attr(2, 3, new Float32Array(rgb.flat()), 1);
+  attr(3, 4, bend, 1, gl.DYNAMIC_DRAW);
+  const view = gl.getUniformLocation(prog, 'view'), size = gl.getUniformLocation(prog, 'size');
+  return { canvas, bend, lost: () => gl.isContextLost(), draw: (w, h, x, y, z) => {
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform3f(view, x, y, z); gl.uniform2f(size, w, h);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, bend); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, strip.length / 2, hairs.length);
+  } };
+}
 function Portrait(canvas, opts = {}) {
   const ctx = canvas.getContext('2d'), still = opts.still;
   const P = d => new Path2D(d);
@@ -57,6 +83,8 @@ function Portrait(canvas, opts = {}) {
       const ks = Object.keys(g).sort(() => rnd() - .5);
       for (const k of ks) { const [p, n] = k.split(','); lots.push([p, n, g[k]]) }
     } }
+  const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+  let brush = null; try { brush = HairGL(lots.flatMap(l => l[2]), lots.flatMap(([p, n, list]) => list.map(() => hex(C[p][n])))) } catch {}
   const look = { smile: .3, brows: 0, wind: 1 }, now = { ...look };
 
   // --- cara fixa ---
@@ -109,8 +137,9 @@ function Portrait(canvas, opts = {}) {
     if (t > nextBlink) { const q = (t - nextBlink) / 170; blink = q < 1 ? Math.sin(q * Math.PI) : 0; if (q >= 1) nextBlink = t + 2200 + Math.random() * 4200 }
     lookX += (tlx - lookX) * .12; lookY += (tly - lookY) * .12; for (const k in look) now[k] += (look[k] - now[k]) * (still ? 1 : .14); eyes(); mood();
     const wind = still ? 0 : Math.sin(t / 1900) * .5 + Math.sin(t / 730) * .25;
+    const gpu = brush && !brush.lost() ? brush.bend : null; let at = 0;
     for (const [pal, n, list] of lots) {
-      ctx.fillStyle = C[pal][n]; ctx.beginPath();
+      if (!gpu) { ctx.fillStyle = C[pal][n]; ctx.beginPath() }
       for (const s of list) {
         if (!still) {
           let fx = wind * now.wind * .22 * Math.sin(t / 900 + s.y / 60 + s.ph * .3), fy = 0;
@@ -119,17 +148,20 @@ function Portrait(canvas, opts = {}) {
           const m = Math.hypot(s.dx, s.dy), lim = s.len * .55; if (m > lim) { s.dx *= lim / m; s.dy *= lim / m }
         }
         const ex = s.x + s.tx + s.dx, ey = s.y + s.ty + s.dy, mx = s.x + s.cx + s.dx * .35, my = s.y + s.cy + s.dy * .35;
+        if (gpu) { gpu[at++] = mx; gpu[at++] = my; gpu[at++] = ex; gpu[at++] = ey; continue }
         const l = Math.hypot(ex - s.x, ey - s.y) || 1, nx = -(ey - s.y) / l * s.w, ny = (ex - s.x) / l * s.w;
         ctx.moveTo(s.x, s.y); ctx.quadraticCurveTo(mx - nx * 1.9, my - ny * 1.9, ex, ey); ctx.quadraticCurveTo(mx + nx * 1.9, my + ny * 1.9, s.x, s.y);
       }
-      ctx.fill();
+      if (!gpu) ctx.fill();
     }
+    if (gpu) { brush.draw(canvas.width, canvas.height, ox * dpr, oy * dpr, dpr * scale); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(brush.canvas, 0, 0) }
     mvx *= .55; mvy *= .55;
   };
-  // Si l’ordinador no pot seguir el ritme, pinta menys pèls
+  // Si l’ordinador no pot seguir el ritme, baixa la resolució
   let slow = 0, last = 0;
   const pace = t => { const d = t - last; last = t; if (d > 30 && d < 200) slow++; else if (slow) slow -= .25; if (slow > 50 && dpr > 1) { slow = 0; opts.dpr = 1; size() } };
-  const loop = t => { raf = 0; if (t - last < 12) { raf = requestAnimationFrame(loop); return } pace(t); frame(t); if (seen && !still) raf = requestAnimationFrame(loop) };
+  let scrolled = -1e4; addEventListener('scroll', () => scrolled = performance.now(), { passive: true }); // mentre la pàgina es mou, el retrat aguanta el fotograma
+  const loop = t => { raf = 0; if (t - scrolled < 140) { last = t; if (seen) raf = requestAnimationFrame(loop); return } if (t - last < 12) { raf = requestAnimationFrame(loop); return } pace(t); frame(t); if (seen && !still) raf = requestAnimationFrame(loop) };
   size(); frame(0); if (!still) { raf = requestAnimationFrame(loop); addEventListener('pointermove', move, { passive: true });
     new IntersectionObserver(e => { seen = e[0].isIntersecting; if (seen && !raf) raf = requestAnimationFrame(loop) }).observe(canvas) }
   new ResizeObserver(() => { size(); frame(performance.now()) }).observe(canvas);

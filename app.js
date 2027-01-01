@@ -4,7 +4,12 @@
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs = {}, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent?.append(n); return n };
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Qui té les animacions desactivades al sistema veu la versió quieta, i pot activar el moviment si vol
+const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let wants; try { wants = sessionStorage.getItem('motion') } catch {}
+wants = new URLSearchParams(location.search).get('motion') || wants;
+const calm = quiet && wants !== 'on';
+document.documentElement.classList.toggle('move', !calm);
 const phone = matchMedia('(max-width: 760px)');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -40,11 +45,11 @@ const TXT = {
 };
 $$('[data-t]').forEach(n => TXT.ca[n.dataset.t] = n.textContent);
 const UI = {
-  ca: { unplug: 'Desendolla’l', full: 'Ple', slow: 'més lent a partir del 80 %', of: 'encerts de', vs: 'contra el mercat', next: 'Següent', again: 'Torna-hi', trace: 'Ressegueix el traç', words: ['tu', 'bé', 'partícula de pregunta', 'jo', 'molt'], shirts: ['Texana', 'Verd', 'Vermell', 'Negre', 'Cru'], grounds: ['Groc', 'Rosa', 'Blau cel', 'Menta', 'Lila'],
+  ca: { motionOn: 'Activa el moviment', motionOff: 'Atura el moviment', unplug: 'Desendolla’l', full: 'Ple', slow: 'més lent a partir del 80 %', of: 'encerts de', vs: 'contra el mercat', next: 'Següent', again: 'Torna-hi', trace: 'Ressegueix el traç', words: ['tu', 'bé', 'partícula de pregunta', 'jo', 'molt'], shirts: ['Texana', 'Verd', 'Vermell', 'Negre', 'Cru'], grounds: ['Groc', 'Rosa', 'Blau cel', 'Menta', 'Lila'],
     a: { me: 'Retrat il·lustrat de l’Albert que et segueix amb la mirada', car: 'Un cotxe elèctric i un carregador', rays: 'Cada raig és una predicció real de StockTrendTracker', ink: 'Full de cal·ligrafia xinesa', shirt: 'Camisa', ground: 'Fons' } },
-  es: { unplug: 'Desenchúfalo', full: 'Lleno', slow: 'más lento a partir del 80 %', of: 'aciertos de', vs: 'contra el mercado', next: 'Siguiente', again: 'Otra vez', trace: 'Repasa el trazo', words: ['tú', 'bien', 'partícula de pregunta', 'yo', 'muy'], shirts: ['Vaquera', 'Verde', 'Rojo', 'Negro', 'Crudo'], grounds: ['Amarillo', 'Rosa', 'Azul cielo', 'Menta', 'Lila'],
+  es: { motionOn: 'Activar el movimiento', motionOff: 'Parar el movimiento', unplug: 'Desenchúfalo', full: 'Lleno', slow: 'más lento a partir del 80 %', of: 'aciertos de', vs: 'contra el mercado', next: 'Siguiente', again: 'Otra vez', trace: 'Repasa el trazo', words: ['tú', 'bien', 'partícula de pregunta', 'yo', 'muy'], shirts: ['Vaquera', 'Verde', 'Rojo', 'Negro', 'Crudo'], grounds: ['Amarillo', 'Rosa', 'Azul cielo', 'Menta', 'Lila'],
     a: { me: 'Retrato ilustrado de Albert que te sigue con la mirada', car: 'Un coche eléctrico y un cargador', rays: 'Cada rayo es una predicción real de StockTrendTracker', ink: 'Hoja de caligrafía china', shirt: 'Camisa', ground: 'Fondo' } },
-  en: { unplug: 'Unplug it', full: 'Full', slow: 'slower above 80%', of: 'right out of', vs: 'against the market', next: 'Next', again: 'Again', trace: 'Trace the stroke', words: ['you', 'good', 'question particle', 'I, me', 'very'], shirts: ['Denim', 'Green', 'Red', 'Black', 'Ecru'], grounds: ['Yellow', 'Pink', 'Sky blue', 'Mint', 'Lilac'],
+  en: { motionOn: 'Turn on motion', motionOff: 'Turn off motion', unplug: 'Unplug it', full: 'Full', slow: 'slower above 80%', of: 'right out of', vs: 'against the market', next: 'Next', again: 'Again', trace: 'Trace the stroke', words: ['you', 'good', 'question particle', 'I, me', 'very'], shirts: ['Denim', 'Green', 'Red', 'Black', 'Ecru'], grounds: ['Yellow', 'Pink', 'Sky blue', 'Mint', 'Lilac'],
     a: { me: 'Illustrated portrait of Albert whose eyes follow you', car: 'An electric car and a charger', rays: 'Each ray is a real StockTrendTracker prediction', ink: 'Chinese calligraphy sheet', shirt: 'Shirt', ground: 'Background' } }
 };
 let saved; try { saved = localStorage.getItem('lang') } catch {}
@@ -86,6 +91,7 @@ piece(() => {
 });
 
 /* ---------- cotxe i cable ---------- */
+let drive = () => {}, parked = () => true, motion;
 piece(() => {
   const art = $('#charge'), root = $('#car'), plug = $('#plug'), cable = $('#cable'), flow = $('#flow'), btn = $('#plugbtn');
   const A = { x: 946, y: 430 }, REST = { x: 926, y: 331 }, PORT = { x: 748, y: 366 }, N = 22, SEG = 21, FLOOR = 508;
@@ -98,7 +104,7 @@ piece(() => {
     $('#kw').textContent = soc >= 100 ? u('full') : on ? `${Math.round(kw())} kW` + (soc > 80 ? `, ${u('slow')}` : '') : '';
     btn.textContent = on ? u('unplug') : TXT[lang].plug;
   };
-  const wire = v => { on = v; $('#lamp').setAttribute('fill', v ? '#ffe14d' : '#fff3df'); flow.style.display = v ? '' : 'none'; if (v) { if (soc >= 100) soc = 18; aim = { ...PORT } } text(); wake() };
+  const wire = v => { on = v; if (v) { touched = true; motion?.kick() } $('#lamp').setAttribute('fill', v ? '#ffe14d' : '#fff3df'); flow.style.display = v ? '' : 'none'; if (v) { if (soc >= 100) soc = 18; aim = { ...PORT } } text(); wake() };
   const step = () => {
     for (const p of pts) { const vx = (p.x - p.ox) * .965, vy = (p.y - p.oy) * .965; p.ox = p.x; p.oy = p.y; p.x += vx; p.y += vy + .62 }
     for (let k = 0; k < 26; k++) {
@@ -113,8 +119,12 @@ piece(() => {
     d += `L${pts[N - 1].x.toFixed(1)} ${pts[N - 1].y.toFixed(1)}`;
     cable.setAttribute('d', d); flow.setAttribute('d', d); flow.setAttribute('stroke-dashoffset', -t * kw() / 1100);
     plug.setAttribute('transform', `translate(${end.x.toFixed(1)} ${end.y.toFixed(1)})`);
-    $('#body').setAttribute('transform', on && soc < 100 && !calm ? `translate(0 ${(Math.sin(t / 130) * .9).toFixed(2)})` : '');
+    hum = on && soc < 100 && !calm ? Math.sin(t / 130) * .9 : 0; pose();
   };
+  let hum = 0, carX = 0, touched = false;
+  const pose = () => $('#body').setAttribute('transform', `translate(${carX.toFixed(1)} ${hum.toFixed(2)})`);
+  drive = v => { carX = v; pose(); $$('.hub').forEach((h, i) => h.setAttribute('transform', `rotate(${(v / 62 * 57.3).toFixed(1)} ${i ? 622 : 236} 470)`)) };
+  parked = () => touched; // si algú ja toca l’endoll, el cotxe acaba d’arribar
   const loop = t => {
     raf = 0; if (t - last < 12) { raf = requestAnimationFrame(loop); return } const dt = Math.min(50, t - last); last = t;
     const e = held ? .5 : calm ? 1 : .17; end.x += (aim.x - end.x) * e; end.y += (aim.y - end.y) * e;
@@ -125,7 +135,7 @@ piece(() => {
   let seen = true;
   const wake = () => { rest = 0; if (!raf) { last = 0; raf = requestAnimationFrame(loop) } };
   const at = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(root.getScreenCTM().inverse());
-  plug.onpointerdown = e => { e.preventDefault(); plug.setPointerCapture(e.pointerId); held = true; if (on) wire(false); wake() };
+  plug.onpointerdown = e => { e.preventDefault(); plug.setPointerCapture(e.pointerId); held = touched = true; motion?.kick(); if (on) wire(false); wake() };
   plug.onpointermove = e => {
     if (!held) return; const p = at(e); let x = clamp(p.x, 560, 1180), y = clamp(p.y, 30, 480);
     const dx = x + 58 - A.x, dy = y - A.y, d = Math.hypot(dx, dy), m = SEG * (N - 1) * .97; if (d > m) { x = A.x + dx / d * m - 58; y = A.y + dy / d * m }
@@ -224,5 +234,34 @@ piece(() => {
   const peek = cab.children[8]; peek.classList.add('peek'); cab.addEventListener('pointerover', () => peek.classList.remove('peek'), { once: true });
 });
 
+/* ---------- moviment amb l’scroll ---------- */
+piece(() => {
+  if (calm) return;
+  motion = Motion();
+  const move = (n, v) => n.style.transform = v, hero = $('.hero'), [first, family] = $$('h1 span', hero), me = $('#me');
+  // El nom s’obre i el retrat es queda enrere
+  motion.add({ el: hero, leave: true, draw: p => { move(first, `translateX(${-p * 34}vw)`); move(family, `translateX(${p * 34}vw)`); move(me, `translateY(${p * 38}%)`) } });
+  // La frase s’omple mentre la llegeixes
+  const say = $('.say p'); let words = [];
+  const fill = { el: say, from: .88, to: .42, linear: true, draw: p => words.forEach((w, i) => w.style.opacity = .16 + .84 * clamp((p * (words.length + 5) - i) / 5, 0, 1)) };
+  onLang.push(() => { say.replaceChildren(...say.textContent.split(' ').flatMap((w, i) => { const s = document.createElement('span'); s.textContent = w; return i ? [' ', s] : [s] })); words = $$('span', say); motion.repaint(fill) });
+  motion.add(fill);
+  motion.add({ el: $('#charge'), from: .78, to: phone.matches ? .28 : .1, done: parked, draw: p => drive((p - 1) * 800) });
+  const fan = $('#rays g'); motion.add({ el: $('.rays'), from: .85, to: .12, draw: p => fan.setAttribute('transform', `rotate(${((p - 1) * 150).toFixed(2)}) scale(${(.5 + p * .5).toFixed(4)})`) });
+  const sheet = $('#sheet'); motion.add({ el: $('.ink'), from: .8, to: .14, draw: p => sheet.setAttribute('transform', `translate(${((1 - p) * 120).toFixed(1)} ${((1 - p) * 560).toFixed(1)}) rotate(${((1 - p) * 28).toFixed(2)} 300 256)`) });
+  const cab = $('#cab'); motion.add({ el: $('.box'), from: .92, to: .15, draw: p => move(cab, `translateY(${(1 - p) * 45}%)`) });
+  const lab = $('#me2'); motion.add({ el: $('.lab'), from: .9, to: .05, draw: p => move(lab, phone.matches ? '' : `translateY(${(1 - p) * 42}%)`) });
+  $$('.life li').forEach(li => { const b = $('b', li); motion.add({ el: li, from: .98, to: .55, draw: p => { move(b, `translateX(${(p - 1) * 45}%)`); b.style.opacity = p } }) });
+  // Al final, trec el cap
+  const peep = $('#me3'); motion.add({ el: peep, from: 1, to: 0, draw: p => move(peep, `translateY(${(1 - p) * 92}%)`) });
+});
+
+piece(() => {
+  const b = $('#motion'); b.hidden = !quiet; if (!quiet) return;
+  onLang.push(() => b.textContent = u(calm ? 'motionOn' : 'motionOff'));
+  b.onclick = () => { try { sessionStorage.setItem('motion', calm ? 'on' : 'off') } catch {} const q = new URL(location); q.searchParams.set('motion', calm ? 'on' : 'off'); location.replace(q) };
+});
+
 setLang(lang);
+motion?.start();
 }

@@ -31,7 +31,7 @@
   <h1><span>Albert</span> <span>Drudis</span></h1>
   <canvas id="me" role="img" data-a="me" aria-label="Retrat il·lustrat de l’Albert, que et segueix amb la mirada"></canvas>
   <p class="who" data-t="who">Team lead i desenvolupador Android, de Lleida.</p>
-  <div class="act"><a class="btn" data-cv href="cv-albert-drudis-ca.pdf" download data-t="cv">Descarrega el CV</a><a class="write" href="mailto:albert.drudis@gmail.com" data-t="write">Escriu-me</a></div>
+  <div class="act"><a class="btn" data-cv href="cv-albert-drudis-ca.pdf" download data-t="cv">Descarrega el CV</a><a class="write" href="mailto:albert.drudis@gmail.com" data-t="write">Escriu-me</a><button id="motion" hidden>Activa el moviment</button></div>
 </header>
 
 <main>
@@ -56,8 +56,8 @@
             <circle cx="700" cy="366" r="25" fill="#c96a86"/><circle id="port" cx="700" cy="366" r="17" fill="#0c4138"/>
             <g fill="#c96a86"><path d="M160 474a76 76 0 0 1 152 0zM546 474a76 76 0 0 1 152 0z"/></g>
             <g id="wheels" fill="#17211f"><circle cx="236" cy="470" r="62"/><circle cx="622" cy="470" r="62"/></g>
-            <g fill="#fff3df"><circle cx="236" cy="470" r="32"/><circle cx="622" cy="470" r="32"/></g>
-            <g fill="#0a4f43"><circle cx="236" cy="470" r="9"/><circle cx="622" cy="470" r="9"/></g>
+            <g class="hub"><circle cx="236" cy="470" r="32" fill="#fff3df"/><g fill="#0a4f43"><circle cx="236" cy="470" r="7"/><circle cx="236" cy="451" r="5"/><circle cx="254" cy="464" r="5"/><circle cx="247" cy="485" r="5"/><circle cx="225" cy="485" r="5"/><circle cx="218" cy="464" r="5"/></g></g>
+            <g class="hub"><circle cx="622" cy="470" r="32" fill="#fff3df"/><g fill="#0a4f43"><circle cx="622" cy="470" r="7"/><circle cx="622" cy="451" r="5"/><circle cx="640" cy="464" r="5"/><circle cx="633" cy="485" r="5"/><circle cx="611" cy="485" r="5"/><circle cx="604" cy="464" r="5"/></g></g>
           </g>
           <g id="post">
             <rect x="944" y="96" width="150" height="410" rx="26" fill="#fff3df"/><path d="M1046 96h22a26 26 0 0 1 26 26v384h-48z" fill="#f0d9b5"/>
@@ -138,6 +138,7 @@
   <canvas id="me3" aria-hidden="true"></canvas>
 </footer>
 <script src="portrait.js"></script>
+<script src="motion.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
